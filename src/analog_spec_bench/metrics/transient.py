@@ -41,6 +41,8 @@ def extract_step_metrics(
     t_eval = float(settle_eval_s) if settle_eval_s is not None else float(t[-1])
     if t_eval <= t_start:
         raise ValueError(f"settle_eval_s ({t_eval}) must be greater than step_start_s ({t_start}).")
+    if float(settling_band_pct) < 0.0:
+        raise ValueError(f"settling_band_pct ({settling_band_pct}) must be >= 0.")
 
     pre_mask = t <= t_start
     v_initial = float(np.median(y[pre_mask])) if np.any(pre_mask) else float(y[0])

@@ -130,6 +130,25 @@ cases:
             with self.assertRaises(SchemaError):
                 load_bench_config(p)
 
+            # malformed YAML raises SchemaError (not raw yaml.YAMLError)
+            p.write_text("name: [unclosed\n  bad: yaml\n", encoding="utf-8")
+            with self.assertRaises(SchemaError):
+                load_bench_config(p)
+
+            # backend: prerecorded allows netlist-only stem inference (per docs/spec-schema.md)
+            p.write_text(
+                """
+name: "Prerecorded Netlist Stem"
+backend: "prerecorded"
+cases:
+  - { id: "c1", analysis: "ac", netlist: "rc_ac.cir", signal: "V(out)" }
+""",
+                encoding="utf-8",
+            )
+            cfg_pre = load_bench_config(p)
+            self.assertEqual(cfg_pre.backend, "prerecorded")
+            self.assertIsNotNone(cfg_pre.cases[0].netlist)
+
     def test_evaluator_pass_fail_warn_error_and_margins(self) -> None:
         rule_range = SpecRule(metric="bw", min_val=100.0, max_val=200.0, unit="Hz")
         res_pass = evaluate_spec("c1", rule_range, {"bw": 130.0})
@@ -155,6 +174,14 @@ cases:
         res_t = evaluate_spec("c1", rule_target, {"g": 1040.0})
         self.assertEqual(res_t.status, "PASS")
         self.assertAlmostEqual(res_t.margin, 10.0)
+
+        # Case-insensitive fallback resolves simulator-lowercased .meas names (e.g. BW_3dB -> bw_3db)
+        rule_ci = SpecRule(metric="BW_3dB", target=1591.55, rel_tol_pct=2.0)
+        res_ci = evaluate_spec("c1", rule_ci, {"bw_3db": 1591.55})
+        self.assertEqual(res_ci.status, "PASS")
+        # Ambiguous case-only collision does not guess
+        res_ambig = evaluate_spec("c1", SpecRule(metric="Foo", min_val=0.0), {"foo": 1.0, "FOO": 2.0})
+        self.assertEqual(res_ambig.status, "ERROR")
 
 
 if __name__ == "__main__":

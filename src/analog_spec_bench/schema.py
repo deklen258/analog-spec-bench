@@ -202,9 +202,9 @@ def parse_bench_dict(data: Any, base_dir: Path, source_path: Path | None = None)
 
         if analysis != "monte_carlo":
             if backend == "prerecorded":
-                if raw_file is None and log_file is None:
+                if raw_file is None and log_file is None and netlist is None:
                     raise SchemaError(
-                        f"Case {cid!r} with 'prerecorded' backend requires 'raw_file' or 'log_file'."
+                        f"Case {cid!r} with 'prerecorded' backend requires 'raw_file', 'log_file', or 'netlist'."
                     )
             else:
                 if netlist is None:
@@ -263,9 +263,15 @@ def load_bench_config(path: str | Path) -> BenchConfig:
     raw_text = spec_path.read_text(encoding="utf-8")
 
     if suffix in (".yaml", ".yml"):
-        data = yaml.safe_load(raw_text)
+        try:
+            data = yaml.safe_load(raw_text)
+        except yaml.YAMLError as exc:
+            raise SchemaError(f"Failed to parse YAML bench file {spec_path}: {exc}") from exc
     elif suffix == ".json":
-        data = json.loads(raw_text)
+        try:
+            data = json.loads(raw_text)
+        except json.JSONDecodeError as exc:
+            raise SchemaError(f"Failed to parse JSON bench file {spec_path}: {exc}") from exc
     elif suffix == ".toml":
         try:
             import tomllib  # Python 3.11+
@@ -274,7 +280,10 @@ def load_bench_config(path: str | Path) -> BenchConfig:
                 import tomli as tomllib  # type: ignore[no-redef]
             except ModuleNotFoundError:
                 raise SchemaError("TOML specs on Python 3.10 require installing 'tomli'.") from exc
-        data = tomllib.loads(raw_text)
+        try:
+            data = tomllib.loads(raw_text)
+        except ValueError as exc:
+            raise SchemaError(f"Failed to parse TOML bench file {spec_path}: {exc}") from exc
     else:
         raise SchemaError(f"Unsupported bench file extension {suffix!r}; use .yaml, .yml, .json, or .toml.")
 

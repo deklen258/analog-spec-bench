@@ -48,8 +48,9 @@ class TestLiveNgspiceIntegration(unittest.TestCase):
                 "R1 in out 1k\n"
                 "C1 out 0 100n\n"
                 ".ac dec 100 1 1e6\n"
-                ".meas ac bw_3db WHEN vm(out)=0.7071068\n"
+                ".meas ac BW_3dB WHEN vm(out)=0.7071068\n"
                 ".meas ac bw_vdb WHEN vdb(out)=-3.0103\n"
+                ".meas ac peak_mag MAX vm(out) FROM=1 TO=1e6\n"
                 ".end\n",
                 encoding="utf-8",
             )
@@ -63,8 +64,9 @@ cases:
     analysis: "meas_log"
     netlist: "rc_meas.cir"
     specs:
-      - { metric: "bw_3db", target: 1591.55, rel_tol_pct: 2.0, unit: "Hz" }
+      - { metric: "BW_3dB", target: 1591.55, rel_tol_pct: 2.0, unit: "Hz" }
       - { metric: "bw_vdb", target: 1591.55, rel_tol_pct: 2.0, unit: "Hz" }
+      - { metric: "peak_mag", target: 1.0, abs_tol: 0.01, unit: "V/V" }
 """,
                 encoding="utf-8",
             )

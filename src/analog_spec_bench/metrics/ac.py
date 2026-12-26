@@ -63,26 +63,30 @@ def extract_ac_metrics(
     flatness_pp_db = float(np.max(rel_db[band_mask]) - np.min(rel_db[band_mask]))
     peaking_db = float(np.max(rel_db))
 
-    # High-side cutoff (first downward crossing of dropoff_db above ref_f)
+    # High-side cutoff (first downward crossing of dropoff_db above ref_f).
+    # Anchor at (ref_f, 0.0) so off-grid ref_f still catches crossings before the next grid point.
     bw_high_hz: float | None = None
-    hi_idx = np.where(f >= ref_f)[0]
-    for k in range(len(hi_idx) - 1):
-        i0, i1 = int(hi_idx[k]), int(hi_idx[k + 1])
-        y0, y1 = float(rel_db[i0]), float(rel_db[i1])
+    hi_mask = f > ref_f
+    hi_f = np.concatenate(([ref_f], f[hi_mask]))
+    hi_y = np.concatenate(([0.0], rel_db[hi_mask]))
+    for k in range(len(hi_f) - 1):
+        y0, y1 = float(hi_y[k]), float(hi_y[k + 1])
         if y0 >= dropoff_db and y1 <= dropoff_db and y1 < y0:
             frac = (dropoff_db - y0) / (y1 - y0)
-            bw_high_hz = float(f[i0] * ((f[i1] / f[i0]) ** frac))
+            bw_high_hz = float(hi_f[k] * ((hi_f[k + 1] / hi_f[k]) ** frac))
             break
 
-    # Low-side cutoff (last upward crossing of dropoff_db below ref_f)
+    # Low-side cutoff (last upward crossing of dropoff_db below ref_f).
+    # Anchor at (ref_f, 0.0) so off-grid ref_f still catches crossings after the previous grid point.
     bw_low_hz: float | None = None
-    lo_idx = np.where(f <= ref_f)[0]
-    for k in range(len(lo_idx) - 1, 0, -1):
-        i0, i1 = int(lo_idx[k - 1]), int(lo_idx[k])
-        y0, y1 = float(rel_db[i0]), float(rel_db[i1])
+    lo_mask = f < ref_f
+    lo_f = np.concatenate((f[lo_mask], [ref_f]))
+    lo_y = np.concatenate((rel_db[lo_mask], [0.0]))
+    for k in range(len(lo_f) - 1, 0, -1):
+        y0, y1 = float(lo_y[k - 1]), float(lo_y[k])
         if y0 <= dropoff_db and y1 >= dropoff_db and y1 > y0:
             frac = (dropoff_db - y0) / (y1 - y0)
-            bw_low_hz = float(f[i0] * ((f[i1] / f[i0]) ** frac))
+            bw_low_hz = float(lo_f[k - 1] * ((lo_f[k] / lo_f[k - 1]) ** frac))
             break
 
     return {

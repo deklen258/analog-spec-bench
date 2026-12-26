@@ -68,6 +68,18 @@ def _effective_bounds(rule: SpecRule) -> tuple[float | None, float | None]:
     return lo, hi
 
 
+def _lookup_metric(metrics: dict[str, Any], key: str) -> Any:
+    if key in metrics:
+        return metrics[key]
+    # SPICE simulators (both LTspice and ngspice) lowercase `.meas` names in .log output;
+    # fall back to a unique case-insensitive match when exact lookup misses.
+    key_low = key.lower()
+    matches = [v for k, v in metrics.items() if k.lower() == key_low]
+    if len(matches) == 1:
+        return matches[0]
+    return None
+
+
 def evaluate_spec(
     case_id: str,
     rule: SpecRule,
@@ -77,7 +89,7 @@ def evaluate_spec(
 ) -> SpecCheckResult:
     """Evaluate a single :class:`SpecRule` against an extracted metrics dictionary."""
     lo, hi = _effective_bounds(rule)
-    raw_val = metrics.get(rule.metric)
+    raw_val = _lookup_metric(metrics, rule.metric)
 
     if raw_val is None or isinstance(raw_val, bool) or not isinstance(raw_val, (int, float)):
         return SpecCheckResult(

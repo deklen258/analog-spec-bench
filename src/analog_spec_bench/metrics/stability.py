@@ -22,6 +22,10 @@ def compute_tian_loop_gain(
     c1 = np.asarray(i1, dtype=np.complex128)
     v2 = np.asarray(vy2, dtype=np.complex128)
     c2 = np.asarray(i2, dtype=np.complex128)
+    if v1.ndim != 1 or not (v1.shape == c1.shape == v2.shape == c2.shape):
+        raise ValueError(
+            "Tian loop gain inputs (vy1, i1, vy2, i2) must be 1D arrays with identical length."
+        )
 
     denom = 2.0 * (c1 * v2 - v1 * c2) - v1 - c2
     # Guard against exact division by zero at singular frequencies

@@ -194,6 +194,11 @@ Total elapsed time: 0.25 seconds.
         # Step 2 failed -> preserved as None without shifting step 3 into step 2!
         self.assertEqual(parsed.stepped_meas["in_1k"], [5.12e-15, None, 6.34e-15])
 
+        # UTF-8 BOM and "Options: ..." header must not break or pollute log parsing
+        bom_parsed = parse_ltspice_log("\ufeffbw_3db = 1591.55\nOptions: plotwinsize=0 cshunt=1e-15\n")
+        self.assertAlmostEqual(bom_parsed.scalar_meas["bw_3db"], 1591.55)
+        self.assertNotIn("Options", bom_parsed.scalar_meas)
+
     def test_ngspice_binary_real_all_float64_and_portable_var_lookup(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "ngspice_tran.raw"
@@ -247,6 +252,37 @@ Total elapsed time: 0.25 seconds.
             )
             raw = read_raw_file(p)
             self.assertEqual(raw.variables, ["frequency", "V(out)"])
+
+    def test_ascii_raw_msvc_non_finite_utf8_bom_and_bad_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p_msvc = Path(td) / "msvc.raw"
+            p_msvc.write_bytes(
+                b"\xef\xbb\xbfTitle: BOM MSVC\nFlags: real\nNo. Variables: 2\nNo. Points: 2\n"
+                b"Variables:\n\t0\ttime\ttime\n\t1\tv(out)\tvoltage\n"
+                b"Values:\n 0\t0.0\n\t1.#QNAN00e+000\n 1\t1.0\n\t-1.#INF00e+000\n"
+            )
+            raw = read_raw_file(p_msvc)
+            self.assertEqual(raw.title, "BOM MSVC")
+            self.assertTrue(np.isnan(raw.data[0, 1]))
+            self.assertTrue(np.isneginf(raw.data[1, 1]))
+
+            p_bad = Path(td) / "bad_num.raw"
+            p_bad.write_text(
+                "Title: Bad\nFlags: real\nNo. Variables: 2\nNo. Points: 1\n"
+                "Variables:\n\t0\ttime\ttime\n\t1\tv(out)\tvoltage\nValues:\n 0\t0.0\n\tnot_a_number\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(RawFormatError):
+                read_raw_file(p_bad)
+
+            p_mismatch = Path(td) / "var_mismatch.raw"
+            p_mismatch.write_text(
+                "Title: Mismatch\nFlags: real\nNo. Variables: 3\nNo. Points: 1\n"
+                "Variables:\n\t0\ttime\ttime\n\t1\tv(out)\tvoltage\nValues:\n 0\t0.0\n\t1.0\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(RawFormatError):
+                read_raw_file(p_mismatch)
 
 
 if __name__ == "__main__":

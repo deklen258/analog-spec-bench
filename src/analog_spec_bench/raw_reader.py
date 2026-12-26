@@ -11,6 +11,7 @@ Supports:
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -171,8 +172,11 @@ def _read_binary_raw(raw_bytes: bytes, path_str: str) -> RawData:
     meta, var_names, var_types = _parse_header_lines(header_text)
 
     flags = meta.get("Flags", "")
-    n_vars = int(meta.get("No. Variables", len(var_names)))
-    n_pts = int(meta.get("No. Points", 0))
+    try:
+        n_vars = int(meta.get("No. Variables", len(var_names)))
+        n_pts = int(meta.get("No. Points", 0))
+    except ValueError as exc:
+        raise RawFormatError(f"Invalid binary raw counts in {path_str}: {exc}") from exc
     if n_vars <= 0 or n_pts <= 0 or len(var_names) != n_vars:
         raise RawFormatError(
             f"Invalid binary raw header in {path_str}: n_vars={n_vars}, parsed_vars={len(var_names)}, n_pts={n_pts}"
@@ -244,7 +248,22 @@ def _read_binary_raw(raw_bytes: bytes, path_str: str) -> RawData:
     )
 
 
+def _parse_ascii_real(token: str) -> float:
+    s = token.strip()
+    low = s.lower()
+    if low in ("nan", "+nan", "-nan") or "#qnan" in low or "#snan" in low or "#ind" in low:
+        return math.nan
+    if "#inf" in low:
+        return -math.inf if low.startswith("-") else math.inf
+    if low in ("inf", "+inf", "infinity", "+infinity"):
+        return math.inf
+    if low in ("-inf", "-infinity"):
+        return -math.inf
+    return float(s)
+
+
 def _read_ascii_raw(text: str, path_str: str) -> RawData:
+    text = text.lstrip("\ufeff")
     val_marker = re.search(r"^\s*Values:\s*$", text, flags=re.MULTILINE)
     if not val_marker:
         raise RawFormatError(f"Cannot locate Values: marker in ASCII raw {path_str}")
@@ -256,6 +275,17 @@ def _read_ascii_raw(text: str, path_str: str) -> RawData:
     n_vars = len(var_names)
     if n_vars == 0:
         raise RawFormatError(f"No variables found in ASCII raw {path_str}")
+    if "No. Variables" in meta:
+        try:
+            declared_vars = int(meta["No. Variables"])
+        except ValueError as exc:
+            raise RawFormatError(
+                f"Invalid No. Variables header {meta['No. Variables']!r} in {path_str}"
+            ) from exc
+        if declared_vars != n_vars:
+            raise RawFormatError(
+                f"Header declares {declared_vars} variables but parsed {n_vars} in {path_str}"
+            )
 
     flags = meta.get("Flags", "")
     is_complex = "complex" in flags.lower()
@@ -271,13 +301,18 @@ def _read_ascii_raw(text: str, path_str: str) -> RawData:
             token = "".join(parts[1:])
         else:
             token = "".join(parts)
-        if "," in token:
-            is_complex = True
-            re_s, im_s = token.split(",", 1)
-            current.append(complex(float(re_s), float(im_s)))
-        else:
-            val = float(token)
-            current.append(complex(val, 0.0) if is_complex else val)
+        try:
+            if "," in token:
+                is_complex = True
+                re_s, im_s = token.split(",", 1)
+                current.append(complex(_parse_ascii_real(re_s), _parse_ascii_real(im_s)))
+            else:
+                val = _parse_ascii_real(token)
+                current.append(complex(val, 0.0) if is_complex else val)
+        except ValueError as exc:
+            raise RawFormatError(
+                f"Invalid numeric token {token!r} in ASCII raw {path_str}"
+            ) from exc
 
         if len(current) == n_vars:
             points.append(current)
@@ -317,11 +352,13 @@ def read_raw_file(path: str | Path) -> RawData:
     if has_binary:
         return _read_binary_raw(raw_bytes, str(p))
 
-    # ASCII raw (UTF-16-LE with/without BOM or UTF-8/Latin-1)
+    # ASCII raw (UTF-16-LE/BE with or without BOM, or UTF-8 with or without BOM)
     if b"\x00V\x00a\x00l\x00u\x00e\x00s\x00:" in raw_bytes or raw_bytes.startswith(b"\xff\xfe"):
         text = raw_bytes.decode("utf-16-le", errors="replace").lstrip("\ufeff")
+    elif raw_bytes.startswith(b"\xfe\xff"):
+        text = raw_bytes.decode("utf-16-be", errors="replace").lstrip("\ufeff")
     else:
-        text = raw_bytes.decode("utf-8", errors="replace")
+        text = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff")
     return _read_ascii_raw(text, str(p))
 
 
@@ -375,12 +412,15 @@ _LOG_COLON_NON_MEAS_KEYS = frozenset(
         "info",
         "title",
         "date",
+        "option",
+        "options",
     }
 )
 
 
 def parse_ltspice_log(log_text: str) -> LogData:
     """Parse scalar ``.meas``, stepped ``.meas`` tables, and ``.step`` lines from LTspice/ngspice logs."""
+    log_text = log_text.lstrip("\ufeff")
     scalar_meas: dict[str, float] = {}
     stepped_meas: dict[str, list[float | None]] = {}
     steps: list[dict[str, float | str]] = []
@@ -423,7 +463,7 @@ def parse_ltspice_log(log_text: str) -> LogData:
         # LTspice WHEN condition: "bw_3db: mag(V(out))=0.7071 AT 1591.55" (uppercase AT!)
         # Must be checked BEFORE the generic "= <num>" rule so we capture 1591.55, not 0.7071.
         m_when = re.match(
-            r"^\s*([a-zA-Z0-9_]+):\s+.*?=\S+.*?\s+AT\s+([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*$",
+            r"^\s*([a-zA-Z0-9_]+):\s+.*?=\s*\S+.*?\s+AT\s+([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*$",
             line,
         )
         if m_when:

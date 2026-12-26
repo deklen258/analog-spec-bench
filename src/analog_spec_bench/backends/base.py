@@ -34,7 +34,7 @@ def read_text_auto_encoding(path: Path) -> str:
         return data.decode("utf-16-le", errors="replace").lstrip("\ufeff")
     if data.startswith(b"\xfe\xff"):
         return data.decode("utf-16-be", errors="replace").lstrip("\ufeff")
-    return data.decode("utf-8", errors="replace")
+    return data.decode("utf-8", errors="replace").lstrip("\ufeff")
 
 
 class SpiceBackend(ABC):

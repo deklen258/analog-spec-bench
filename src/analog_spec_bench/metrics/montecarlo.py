@@ -91,10 +91,16 @@ def _sample_distribution(rng: np.random.Generator, spec: dict[str, Any], n: int)
     if dist == "uniform":
         if "low" in spec and "high" in spec:
             lo, hi = float(spec["low"]), float(spec["high"])
+            if lo > hi:
+                raise ValueError(f"Uniform distribution requires low <= high: {spec}")
         elif "nominal" in spec and "tol_pct" in spec:
             nom = float(spec["nominal"])
-            frac = float(spec["tol_pct"]) / 100.0
-            lo, hi = nom * (1.0 - frac), nom * (1.0 + frac)
+            tol_pct = float(spec["tol_pct"])
+            if tol_pct < 0.0:
+                raise ValueError(f"Uniform distribution requires tol_pct >= 0: {spec}")
+            frac = tol_pct / 100.0
+            a, b = nom * (1.0 - frac), nom * (1.0 + frac)
+            lo, hi = min(a, b), max(a, b)
         else:
             raise ValueError(f"Uniform distribution requires (low, high) or (nominal, tol_pct): {spec}")
         return rng.uniform(lo, hi, size=n)
@@ -103,10 +109,17 @@ def _sample_distribution(rng: np.random.Generator, spec: dict[str, Any], n: int)
         if "std" in spec:
             std = float(spec["std"])
         elif "tol_pct" in spec:
+            tol_pct = float(spec["tol_pct"])
+            if tol_pct < 0.0:
+                raise ValueError(f"Normal distribution requires tol_pct >= 0: {spec}")
             # Treat tol_pct as 3-sigma bound
-            std = abs(mean) * (float(spec["tol_pct"]) / 100.0) / 3.0
+            std = abs(mean) * (tol_pct / 100.0) / 3.0
         else:
             raise ValueError(f"Normal distribution requires 'std' or 'tol_pct': {spec}")
+        if std < 0.0:
+            raise ValueError(f"Normal distribution requires std >= 0: {spec}")
+        if "min" in spec and "max" in spec and float(spec["min"]) > float(spec["max"]):
+            raise ValueError(f"Normal distribution requires min <= max: {spec}")
         arr = rng.normal(mean, std, size=n)
         if "min" in spec:
             arr = np.maximum(arr, float(spec["min"]))

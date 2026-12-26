@@ -33,6 +33,15 @@ class TestCli(unittest.TestCase):
             rc_bad = main(["validate", str(repo_root / "nonexistent_bench.yaml")])
         self.assertEqual(rc_bad, 2)
 
+        with tempfile.TemporaryDirectory() as td:
+            malformed = Path(td) / "malformed.yaml"
+            malformed.write_text("name: [unclosed\n  oops: 1\n", encoding="utf-8")
+            err_buf2 = io.StringIO()
+            with redirect_stderr(err_buf2):
+                rc_malformed = main(["validate", str(malformed)])
+            self.assertEqual(rc_malformed, 2)
+            self.assertIn("Validation failed", err_buf2.getvalue())
+
     def test_run_exit_codes_and_inspect_raw(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)

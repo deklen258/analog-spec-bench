@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
             "matplotlib_available": has_mpl,
         }
         if args.as_json:
-            print(json.dumps(report, ensure_ascii=False, indent=2))
+            print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             print(f"analog-spec-bench {CLI_VERSION} environment check")
             print(f"  Platform   : {report['platform']} (Python {report['python_version']})")
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
             "specs": sum(len(c.specs) for c in cfg.cases),
         }
         if args.as_json:
-            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            print(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             print(
                 f"VALID: {cfg.name} v{cfg.version} (backend={cfg.backend}, "
@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             "variables": raw.variables,
         }
         if args.as_json:
-            print(json.dumps(info, ensure_ascii=False, indent=2))
+            print(json.dumps(info, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             print(f"Title     : {info['title']}")
             print(f"Plotname  : {info['plotname']} ({'complex' if info['is_complex'] else 'real'})")

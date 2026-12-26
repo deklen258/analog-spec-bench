@@ -201,6 +201,24 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(m_zero_f["inoise_ref"], 5e-15)
         self.assertIn("inoise_at_100Hz", m_zero_f)
 
+        # Off-grid ref_freq_hz whose cutoff falls before the next grid point must still resolve
+        f_coarse = np.array([10.0, 500.0, 2000.0, 10000.0])
+        h_coarse = 1.0 / (1.0 + 1j * (f_coarse / 1000.0))
+        m_offgrid = extract_ac_metrics(f_coarse, h_coarse, ref_freq_hz=800.0, dropoff_db=-3.0103)
+        self.assertIsNotNone(m_offgrid["bw_3db_hz"])
+        self.assertGreater(m_offgrid["bw_3db_hz"], 800.0)
+        self.assertLess(m_offgrid["bw_3db_hz"], 2000.0)
+
+        # Tian mismatched lengths, negative settling_band_pct, and bad MC distributions reject cleanly
+        with self.assertRaises(ValueError):
+            compute_tian_loop_gain(np.ones(3), np.ones(3), np.ones(2), np.ones(2))
+        with self.assertRaises(ValueError):
+            extract_step_metrics(np.array([0.0, 1e-6, 2e-6]), np.array([0.0, 2.5, 5.0]), settling_band_pct=-1.0)
+        with self.assertRaises(ValueError):
+            run_monte_carlo("rc_lowpass", {"R": {"dist": "uniform", "low": 2000.0, "high": 1000.0}}, trials=5)
+        with self.assertRaises(ValueError):
+            run_monte_carlo("rc_lowpass", {"R": {"dist": "normal", "mean": 1000.0, "std": -1.0}}, trials=5)
+
 
 if __name__ == "__main__":
     unittest.main()
