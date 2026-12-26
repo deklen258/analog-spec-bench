@@ -50,7 +50,13 @@ def extract_noise_metrics(
     order = np.argsort(f)
     f = f[order]
     iin = np.abs(iin[order])
-    von = np.abs(np.asarray(onoise, dtype=np.float64).real[order]) if onoise is not None else None
+    if onoise is not None:
+        von_raw = np.asarray(onoise, dtype=np.float64).real
+        if von_raw.ndim != 1 or len(von_raw) != len(f):
+            raise ValueError("Noise onoise array must be 1D with the same length as frequency.")
+        von: np.ndarray | None = np.abs(von_raw[order])
+    else:
+        von = None
 
     b_min = float(band_min_hz) if band_min_hz is not None else float(f[0])
     b_max = float(band_max_hz) if band_max_hz is not None else float(f[-1])
@@ -81,10 +87,11 @@ def extract_noise_metrics(
 
     log_f = np.log10(np.maximum(f, 1e-300))
     ref_f = float(np.clip(ref_freq_hz, f[0], f[-1]))
-    iin_ref = float(np.interp(math.log10(ref_f), log_f, iin))
+    log_ref_f = math.log10(max(ref_f, 1e-300))
+    iin_ref = float(np.interp(log_ref_f, log_f, iin))
     metrics["inoise_ref"] = iin_ref
     if von is not None:
-        metrics["onoise_ref"] = float(np.interp(math.log10(ref_f), log_f, von))
+        metrics["onoise_ref"] = float(np.interp(log_ref_f, log_f, von))
 
     resp_val = float(responsivity_a_per_w) if responsivity_a_per_w is not None else None
     iph_val = float(photocurrent_a) if photocurrent_a is not None else None
@@ -92,13 +99,14 @@ def extract_noise_metrics(
     freqs_to_sample = list(spot_freqs_hz) if spot_freqs_hz is not None else []
     for sf in freqs_to_sample:
         sf_val = float(sf)
-        if sf_val < f[0] or sf_val > f[-1]:
+        if sf_val <= 0.0 or sf_val < f[0] or sf_val > f[-1]:
             continue
         tok = format_freq_token(sf_val)
-        i_spot = float(np.interp(math.log10(sf_val), log_f, iin))
+        log_sf = math.log10(sf_val)
+        i_spot = float(np.interp(log_sf, log_f, iin))
         metrics[f"inoise_at_{tok}"] = i_spot
         if von is not None:
-            metrics[f"onoise_at_{tok}"] = float(np.interp(math.log10(sf_val), log_f, von))
+            metrics[f"onoise_at_{tok}"] = float(np.interp(log_sf, log_f, von))
         if resp_val is not None and resp_val > 0.0:
             metrics[f"nep_at_{tok}"] = i_spot / resp_val
 

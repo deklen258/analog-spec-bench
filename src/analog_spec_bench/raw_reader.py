@@ -14,7 +14,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
@@ -332,11 +331,11 @@ def split_stepped_blocks(raw: RawData) -> list[np.ndarray]:
     if len(arr) <= 1:
         return [arr]
     x = np.abs(arr[:, 0]) if raw.is_complex else arr[:, 0].real
-    # Detect sweep direction from first step; split when sweep resets backward
-    if x[1] >= x[0]:
-        splits = np.where(np.diff(x) < 0)[0] + 1
-    else:
-        splits = np.where(np.diff(x) > 0)[0] + 1
+    diffs = np.diff(x)
+    # Detect sweep direction from first non-zero step; split when sweep resets backward
+    nz = np.flatnonzero(diffs != 0.0)
+    ascending = bool(diffs[nz[0]] > 0.0) if len(nz) > 0 else True
+    splits = np.where(diffs < 0)[0] + 1 if ascending else np.where(diffs > 0)[0] + 1
     bounds = [0, *[int(i) for i in splits], len(x)]
     return [arr[bounds[i] : bounds[i + 1]] for i in range(len(bounds) - 1)]
 
@@ -363,6 +362,19 @@ _LOG_NON_MEAS_KEYS = frozenset(
         "defas",
         "defl",
         "defw",
+    }
+)
+
+_LOG_COLON_NON_MEAS_KEYS = frozenset(
+    {
+        "circuit",
+        "warning",
+        "error",
+        "fatal",
+        "note",
+        "info",
+        "title",
+        "date",
     }
 )
 
@@ -415,7 +427,8 @@ def parse_ltspice_log(log_text: str) -> LogData:
             line,
         )
         if m_when:
-            scalar_meas[m_when.group(1)] = float(m_when.group(2))
+            if m_when.group(1).lower() not in _LOG_COLON_NON_MEAS_KEYS:
+                scalar_meas[m_when.group(1)] = float(m_when.group(2))
             continue
 
         # LTspice AC complex dB/phase format: "gain_1k: V(out) =(-1.445dB,-32.1deg) at 1000"
@@ -424,7 +437,8 @@ def parse_ltspice_log(log_text: str) -> LogData:
             line,
         )
         if m_db:
-            scalar_meas[m_db.group(1) + "_dB"] = float(m_db.group(2))
+            if m_db.group(1).lower() not in _LOG_COLON_NON_MEAS_KEYS:
+                scalar_meas[m_db.group(1) + "_dB"] = float(m_db.group(2))
             continue
 
         # LTspice standard scalar measurement: "zt_1k: mag(v(n_out))=1.002e+09 at 1000"
@@ -433,7 +447,8 @@ def parse_ltspice_log(log_text: str) -> LogData:
             line,
         )
         if m_eq:
-            scalar_meas[m_eq.group(1)] = float(m_eq.group(2))
+            if m_eq.group(1).lower() not in _LOG_COLON_NON_MEAS_KEYS:
+                scalar_meas[m_eq.group(1)] = float(m_eq.group(2))
             continue
 
         # LTspice fallback AT form without '=': "t_cross: ... AT 1.23e-6"
@@ -442,7 +457,8 @@ def parse_ltspice_log(log_text: str) -> LogData:
             line,
         )
         if m_at:
-            scalar_meas[m_at.group(1)] = float(m_at.group(2))
+            if m_at.group(1).lower() not in _LOG_COLON_NON_MEAS_KEYS:
+                scalar_meas[m_at.group(1)] = float(m_at.group(2))
             continue
 
         # ngspice .meas format: "bw_3db              =  1.591549e+03 [from=... to=... / targ=... / at=...]"

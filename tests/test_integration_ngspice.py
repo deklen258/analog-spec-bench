@@ -49,6 +49,7 @@ class TestLiveNgspiceIntegration(unittest.TestCase):
                 "C1 out 0 100n\n"
                 ".ac dec 100 1 1e6\n"
                 ".meas ac bw_3db WHEN vm(out)=0.7071068\n"
+                ".meas ac bw_vdb WHEN vdb(out)=-3.0103\n"
                 ".end\n",
                 encoding="utf-8",
             )
@@ -63,6 +64,7 @@ cases:
     netlist: "rc_meas.cir"
     specs:
       - { metric: "bw_3db", target: 1591.55, rel_tol_pct: 2.0, unit: "Hz" }
+      - { metric: "bw_vdb", target: 1591.55, rel_tol_pct: 2.0, unit: "Hz" }
 """,
                 encoding="utf-8",
             )
@@ -73,6 +75,9 @@ cases:
                 res.passed,
                 f"ngspice meas_log failed: {[c.to_dict() for c in res.cases]}\nLOG:\n{log_excerpt}",
             )
+            # Confirm no temporary shadow netlist files were left behind in the netlist directory
+            leftover = [p.name for p in td_path.glob(".*_asb_*.cir")]
+            self.assertEqual(leftover, [])
 
             # Verify stale .raw is deleted before a failing run (cannot false-pass on old .raw)
             bad_cir = td_path / "broken.cir"

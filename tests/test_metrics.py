@@ -182,6 +182,25 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual(r1, r2)
         self.assertGreater(r1["yield_combined_pct"], 98.0)
 
+    def test_edge_cases_non_positive_freq_and_shape_mismatches(self) -> None:
+        with self.assertRaises(ValueError):
+            extract_ac_metrics(np.array([-1.0, 0.0]), np.array([1.0 + 0j, 1.0 + 0j]))
+        with self.assertRaises(ValueError):
+            extract_stability_metrics(np.array([0.0, 0.0]), np.array([10.0 + 0j, 5.0 + 0j]))
+        with self.assertRaises(ValueError):
+            extract_noise_metrics(np.array([10.0, 100.0]), np.array([1e-15, 1e-15]), onoise=np.array([1e-9]))
+        with self.assertRaises(ValueError):
+            extract_dc_linearity_metrics(np.array([0.0, 1.0, 2.0]), np.array([0.0, 1.0, 2.0]), current=np.array([0.0, 1.0]))
+        # Noise sweep starting at f=0 Hz must not raise math domain error on log10(0)
+        m_zero_f = extract_noise_metrics(
+            np.array([0.0, 10.0, 1000.0]),
+            np.array([5e-15, 5e-15, 5e-15]),
+            spot_freqs_hz=[0.0, 100.0],
+            ref_freq_hz=0.0,
+        )
+        self.assertAlmostEqual(m_zero_f["inoise_ref"], 5e-15)
+        self.assertIn("inoise_at_100Hz", m_zero_f)
+
 
 if __name__ == "__main__":
     unittest.main()

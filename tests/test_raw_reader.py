@@ -155,6 +155,9 @@ Values:
 
     def test_parse_ltspice_log_scalar_and_stepped_meas(self) -> None:
         log_txt = """
+Circuit: * RC Filter Fc = 1591.5 Hz
+Warning: temp = 27.0
+Error: dummy = 0
 .step ccab=1e-12 vrail=8.5
 .step ccab=3e-10 vrail=14.5
 .step ccab=1e-9 vrail=14.5
@@ -183,6 +186,9 @@ Total elapsed time: 0.25 seconds.
         self.assertAlmostEqual(parsed.scalar_meas["bw_const"], 1591.55026852)
         self.assertAlmostEqual(parsed.scalar_meas["gain_db_dB"], 12.34)
         self.assertAlmostEqual(parsed.scalar_meas["ng_bw"], 1591.549)
+        self.assertNotIn("Circuit", parsed.scalar_meas)
+        self.assertNotIn("Warning", parsed.scalar_meas)
+        self.assertNotIn("Error", parsed.scalar_meas)
         self.assertNotIn("temp", parsed.scalar_meas)
         self.assertNotIn("tnom", parsed.scalar_meas)
         # Step 2 failed -> preserved as None without shifting step 3 into step 2!

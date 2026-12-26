@@ -141,9 +141,11 @@ def _run_single_case(
     try:
         # Pure analytical Monte Carlo case does not require SPICE execution
         if case.analysis == "monte_carlo":
+            if "model" not in p:
+                raise ValueError(f"Monte Carlo case {case.id!r} requires params['model'].")
             mc_res = run_monte_carlo(
                 model=p["model"],
-                distributions=p["distributions"],
+                distributions=p.get("distributions") or {},
                 trials=int(p.get("trials", 1000)),
                 seed=int(p.get("seed", 42)),
                 trial_specs=p.get("trial_specs"),

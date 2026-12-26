@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import numpy as np
@@ -42,6 +41,8 @@ def extract_stability_metrics(freq: np.ndarray, loop_gain: np.ndarray) -> dict[s
     valid = f > 0.0
     f = f[valid]
     t_s = t_s[valid]
+    if len(f) < 2:
+        raise ValueError("Frequency array must contain at least 2 strictly positive frequency points.")
     order = np.argsort(f)
     f = f[order]
     t_s = t_s[order]

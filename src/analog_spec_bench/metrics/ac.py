@@ -34,6 +34,8 @@ def extract_ac_metrics(
     valid = f > 0.0
     f = f[valid]
     resp = resp[valid]
+    if len(f) < 2:
+        raise ValueError("AC frequency array must contain at least 2 strictly positive frequency points.")
     order = np.argsort(f)
     f = f[order]
     resp = resp[order]

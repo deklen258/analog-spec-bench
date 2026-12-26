@@ -144,7 +144,7 @@ asb doctor
 python -m unittest discover -s tests -v
 ```
 
-Unit tests cover binary/ASCII `.raw` parsing, closed-form analytical accuracy of all 6 metric engines, spec evaluation, reporting, and CLI behavior without requiring a simulator. If LTspice is installed locally, `tests/test_integration_ltspice.py` automatically runs end-to-end live SPICE regressions on both `examples/rc_filter_bench` and `examples/tia_photodetector_bench`.
+Unit tests cover binary/ASCII `.raw` parsing, closed-form analytical accuracy of all 6 metric engines, spec evaluation, reporting, and CLI behavior without requiring a simulator. When LTspice or ngspice is installed locally, `tests/test_integration_ltspice.py` and `tests/test_integration_ngspice.py` automatically run end-to-end live SPICE regressions on the bundled example benches.
 
 ---
 

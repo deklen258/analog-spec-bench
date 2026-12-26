@@ -181,7 +181,11 @@ def main(argv: list[str] | None = None) -> int:
         if csv_path:
             export_csv_summary(result, csv_path)
         if plot_path:
-            export_verification_plot(result, plot_path)
+            try:
+                export_verification_plot(result, plot_path)
+            except ImportError as exc:
+                print(f"Plot export failed: {exc}", file=sys.stderr)
+                return 2
 
         status_word = "PASS" if result.passed else "FAIL"
         print(

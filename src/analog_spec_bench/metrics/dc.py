@@ -26,7 +26,13 @@ def extract_dc_linearity_metrics(
     order = np.argsort(xv)
     xv = xv[order]
     yv = yv[order]
-    iv = np.asarray(current, dtype=np.float64).real[order] if current is not None else None
+    if current is not None:
+        iv_raw = np.asarray(current, dtype=np.float64).real
+        if iv_raw.ndim != 1 or len(iv_raw) != len(xv):
+            raise ValueError("DC sweep current array must be 1D with the same length as x.")
+        iv: np.ndarray | None = iv_raw[order]
+    else:
+        iv = None
 
     # Fit linear slope across the initial low-level segment (at least 3 points)
     n_fit = max(3, min(len(xv), int(round(len(xv) * float(linear_fit_frac)))))
