@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
-[![Backends](https://img.shields.io/badge/SPICE-LTspice%20%7C%20ngspice%20%7C%20Offline%20.raw-orange.svg)](#supported-backends--支持的仿真后端)
+[![Backends](https://img.shields.io/badge/SPICE-LTspice%20%7C%20ngspice%20%7C%20Multisim%20MCP%20%7C%20Offline%20.raw-orange.svg)](#supported-backends--支持的仿真后端)
 [![CI Reports](https://img.shields.io/badge/Reports-JSON%20%7C%20Markdown%20%7C%20JUnit%20XML%20%7C%20PNG-green.svg)](#cli-usage--命令行用法)
 
 Analog hardware engineers often maintain sprawling, brittle one-off verification scripts that hardcode netlists, `.raw` binary offsets, loop-gain formulas, and print-statement checks. **`analog-spec-bench`** replaces ad-hoc scripts with a **declarative YAML / JSON / TOML specification bench** that drives SPICE simulations, extracts canonical analog & optical-TIA metrics, evaluates specification margins, and generates CI-native reports (**JSON, GitHub Markdown, CSV, JUnit XML, and multi-panel Matplotlib engineering plots**).
@@ -111,7 +111,21 @@ See [`docs/spec-schema.md`](docs/spec-schema.md) for the complete schema and ext
 |---|---|---|
 | `ltspice` | Auto-discovers `LTspice` (`LTSPICE_EXE` env / PATH / default ADI & LTC paths) and runs `-b <cir>` | Primary desktop & Windows runner verification |
 | `ngspice` | Runs `ngspice -b -r <raw> -o <log> <cir>` (`NGSPICE_EXE` / PATH) | Headless Linux CI & open-source SPICE flows |
+| `multisim` | Drives **NI Multisim** over standard MCP stdio via [`multisim-mcp`](https://github.com/deklen258/multisim-mcp) (auto-discovers `multisim_mcp`, `multisim-mcp` on `PATH`, or `MULTISIM_MCP_CMD`) | NI Multisim Windows labs & AI-assisted simulation + declarative regression |
 | `prerecorded` | Loads existing `.raw` & `.log` artifacts directly | License-free CI regression verification & offline audit |
+
+### Using with `multisim-mcp` / 与 `multisim-mcp` 联动
+
+Install the companion [`multisim-mcp`](https://github.com/deklen258/multisim-mcp) server (zero-dependency 64-bit-to-32-bit COM bridge for NI Multisim), then run any compatible bench with `--backend multisim` or `backend: "multisim"` in `bench.yaml`:
+
+```bash
+# Install companion multisim-mcp server
+git clone https://github.com/deklen258/multisim-mcp.git
+pip install -e ./multisim-mcp
+
+# Run RC filter AC / Step / DC regression directly on NI Multisim
+asb run examples/rc_filter_bench/bench.yaml --backend multisim --case rc_ac --case rc_step --case rc_dc --out-dir reports/rc_multisim
+```
 
 ---
 

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .backends import find_ltspice_executable, find_ngspice_executable
+from .backends import find_ltspice_executable, find_multisim_mcp_command, find_ngspice_executable
 from .raw_reader import RawFormatError, read_raw_file, split_stepped_blocks
 from .reporting import (
     export_csv_summary,
@@ -80,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "doctor":
         lt_exe = find_ltspice_executable()
         ng_exe = find_ngspice_executable()
+        ms_cmd = find_multisim_mcp_command()
         has_mpl = importlib.util.find_spec("matplotlib") is not None
         report: dict[str, Any] = {
             "version": CLI_VERSION,
@@ -89,16 +90,21 @@ def main(argv: list[str] | None = None) -> int:
             "ltspice_exe": lt_exe,
             "ngspice_found": ng_exe is not None,
             "ngspice_exe": ng_exe,
+            "multisim_mcp_found": ms_cmd is not None,
+            "multisim_mcp_cmd": ms_cmd,
             "matplotlib_available": has_mpl,
         }
         if args.as_json:
             print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             print(f"analog-spec-bench {CLI_VERSION} environment check")
-            print(f"  Platform   : {report['platform']} (Python {report['python_version']})")
-            print(f"  LTspice    : {'OK (' + lt_exe + ')' if lt_exe else 'NOT FOUND (set LTSPICE_EXE)'}")
-            print(f"  ngspice    : {'OK (' + ng_exe + ')' if ng_exe else 'NOT FOUND (set NGSPICE_EXE)'}")
-            print(f"  Matplotlib : {'OK' if has_mpl else 'NOT INSTALLED (optional for --plot)'}")
+            print(f"  Platform     : {report['platform']} (Python {report['python_version']})")
+            print(f"  LTspice      : {'OK (' + lt_exe + ')' if lt_exe else 'NOT FOUND (set LTSPICE_EXE)'}")
+            print(f"  ngspice      : {'OK (' + ng_exe + ')' if ng_exe else 'NOT FOUND (set NGSPICE_EXE)'}")
+            print(
+                f"  multisim-mcp : {'OK (' + ' '.join(ms_cmd) + ')' if ms_cmd else 'NOT FOUND (install multisim-mcp or set MULTISIM_MCP_CMD)'}"
+            )
+            print(f"  Matplotlib   : {'OK' if has_mpl else 'NOT INSTALLED (optional for --plot)'}")
         return 0
 
     if args.command == "validate":

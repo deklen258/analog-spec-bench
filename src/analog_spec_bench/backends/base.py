@@ -45,3 +45,12 @@ class SpiceBackend(ABC):
     @abstractmethod
     def run_case(self, case: CaseConfig) -> SimulationOutput:
         """Execute ``case`` and return parsed waveforms and log data."""
+
+    def close(self) -> None:
+        """Release any persistent backend resources (subprocesses, COM sessions)."""
+
+    def __enter__(self) -> SpiceBackend:
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        self.close()

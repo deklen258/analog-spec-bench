@@ -10,8 +10,8 @@
 |---|---|---|---|
 | `name` | `string` | Yes | Human-readable suite name used in reports and JUnit XML |
 | `version` | `string` | No (`"1.0"`) | Design/suite revision label |
-| `backend` | `"ltspice" \| "ngspice" \| "prerecorded"` | No (`"ltspice"`) | Default simulation backend (can be overridden via `--backend`) |
-| `settings` | `mapping` | No | Global defaults: `timeout` (seconds), `ltspice_exe`, `ngspice_exe`, `responsivity_a_per_w` |
+| `backend` | `"ltspice" \| "ngspice" \| "multisim" \| "prerecorded"` | No (`"ltspice"`) | Default simulation backend (can be overridden via `--backend`) |
+| `settings` | `mapping` | No | Global defaults: `timeout` (seconds), `ltspice_exe`, `ngspice_exe`, `multisim_mcp_cmd`, `multisim_workdir`, `responsivity_a_per_w` |
 | `cases` | `list[Case]` | Yes | Non-empty list of verification cases |
 
 ---
@@ -23,11 +23,11 @@
 | `id` | `string` | Yes | Unique identifier for the case |
 | `analysis` | `string` | Yes | One of: `ac`, `noise`, `tian_loop_gain`, `transient_step`, `dc_linearity`, `meas_log`, `monte_carlo` |
 | `description` | `string` | No | Free-form engineering summary |
-| `netlist` | `string` | Conditional | Relative or absolute `.cir` path (required for `ltspice`/`ngspice` unless `analysis: monte_carlo`) |
+| `netlist` | `string` | Conditional | Relative or absolute `.cir` path (required for `ltspice`/`ngspice`/`multisim` unless `analysis: monte_carlo`) |
 | `raw_file` / `log_file` | `string` | Conditional | Used with `backend: prerecorded` (auto-inferred from `netlist` stem if omitted) |
 | `signal` | `string` | Conditional | Target SPICE waveform variable (e.g. `V(out)`), case-insensitive |
 | `step_labels` | `list[string]` | No | Human-readable names for `.step` corners (falls back to `.log` `.step` params or `step_0`, `step_1`, ...) |
-| `params` | `mapping` | No | Analysis-specific extraction parameters |
+| `params` | `mapping` | No | Analysis-specific extraction parameters (for `backend: multisim`, optional `analysis_cmd` overrides the `.cir` analysis directive) |
 | `specs` | `list[SpecRule]` | No | Specification assertions evaluated against extracted metrics |
 
 ---

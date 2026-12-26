@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-VALID_BACKENDS = ("ltspice", "ngspice", "prerecorded")
+VALID_BACKENDS = ("ltspice", "ngspice", "multisim", "prerecorded")
 VALID_ANALYSES = (
     "ac",
     "noise",
