@@ -78,7 +78,12 @@ cases:
             bad_cir = td_path / "broken.cir"
             bad_cir.write_text("* broken netlist\nR1 n1 0 INVALID_VALUE\n.ac dec 10 1 100\n.end\n", encoding="utf-8")
             stale_raw = bad_cir.with_suffix(".raw")
-            stale_raw.write_bytes(cir.with_suffix(".raw").read_bytes())
+            stale_raw.write_text(
+                "Title: Stale\nFlags: complex\nNo. Variables: 2\nNo. Points: 2\n"
+                "Variables:\n\t0\tfrequency\tfrequency\n\t1\tV(out)\tvoltage\n"
+                "Values:\n 0\t10.0,0.0\n\t1.0,0.0\n 1\t100.0,0.0\n\t1.0,0.0\n",
+                encoding="utf-8",
+            )
             bad_yaml = td_path / "bad.yaml"
             bad_yaml.write_text(
                 """

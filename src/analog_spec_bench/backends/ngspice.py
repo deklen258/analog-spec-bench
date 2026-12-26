@@ -62,10 +62,17 @@ class NgspiceBackend(SpiceBackend):
             except OSError:
                 pass
 
+        # ngspice disables `.meas` when `-r <rawfile>` is passed in batch mode (-b).
+        # Omit `-r` for `meas_log` cases so `.meas` evaluations execute and log cleanly.
+        if case.analysis == "meas_log":
+            cmd = [exe, "-b", "-o", str(log_path), str(case.netlist)]
+        else:
+            cmd = [exe, "-b", "-r", str(raw_path), "-o", str(log_path), str(case.netlist)]
+
         t0 = time.perf_counter()
         try:
             proc = subprocess.run(
-                [exe, "-b", "-r", str(raw_path), "-o", str(log_path), str(case.netlist)],
+                cmd,
                 cwd=str(case.netlist.parent),
                 capture_output=True,
                 text=True,
