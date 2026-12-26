@@ -2,7 +2,11 @@
 
 from .base import BackendError, SimulationOutput, SpiceBackend
 from .ltspice import LTspiceBackend, find_ltspice_executable
-from .multisim import MultisimBackend, extract_multisim_netlist_and_command, find_multisim_mcp_command
+from .multisim import (
+    MultisimBackend,
+    extract_multisim_netlist_and_command,
+    find_multisim_mcp_command,
+)
 from .ngspice import NgspiceBackend, find_ngspice_executable
 from .prerecorded import PrerecordedBackend
 

@@ -49,7 +49,7 @@ class SpiceBackend(ABC):
     def close(self) -> None:
         """Release any persistent backend resources (subprocesses, COM sessions)."""
 
-    def __enter__(self) -> SpiceBackend:
+    def __enter__(self) -> SpiceBackend:  # noqa: PYI034
         return self
 
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:

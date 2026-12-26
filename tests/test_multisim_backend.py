@@ -49,7 +49,7 @@ import json
 import sys
 from pathlib import Path
 
-RAW_TEXT = %r
+RAW_TEXT = __RAW_PLACEHOLDER__
 
 for raw_line in sys.stdin:
     line = raw_line.strip()
@@ -106,7 +106,10 @@ for raw_line in sys.stdin:
             }
         sys.stdout.write(json.dumps(resp) + "\n")
         sys.stdout.flush()
-""" % _SAMPLE_COMPLEX_AC_RAW
+"""
+_MOCK_MCP_SERVER_SCRIPT = _MOCK_MCP_SERVER_SCRIPT.replace(
+    "__RAW_PLACEHOLDER__", repr(_SAMPLE_COMPLEX_AC_RAW)
+)
 
 
 class _FakeClient:

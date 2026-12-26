@@ -10,7 +10,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .backends import find_ltspice_executable, find_multisim_mcp_command, find_ngspice_executable
+from .backends import (
+    find_ltspice_executable,
+    find_multisim_mcp_command,
+    find_ngspice_executable,
+)
 from .raw_reader import RawFormatError, read_raw_file, split_stepped_blocks
 from .reporting import (
     export_csv_summary,
