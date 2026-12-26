@@ -1,0 +1,19 @@
+* Monitor-Mode TIA (Rf = 10 kOhm || 22 pF) — Bidirectional Tian Loop Gain & Phase Margin
+.include generic_jfet_opamp.lib
+Cd n_pd 0 3p
+Rsh n_pd 0 1Gig
+XU1 0 n_pd VCC VEE n_s1_drv GENERIC_JFET_OPA
+V_inj n_s1_drv n_s1 DC 0 AC {Vmag}
+I_inj 0 n_s1 DC 0 AC {Imag}
+Rf n_pd n_s1 10k
+Cf n_pd n_s1 22p
+Riso n_s1 n_out 49.9
+Ccab n_out 0 300p
+Rload n_out 0 1Meg
+VCC VCC 0 12
+VEE VEE 0 -12
+.step param k_step list 1 2
+.param Vmag=if(k_step==1, 1, 0)
+.param Imag=if(k_step==2, 1, 0)
+.ac dec 100 10 50e6
+.end

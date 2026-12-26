@@ -1,0 +1,29 @@
+* Generic Behavioral Low-Noise JFET Op-Amp Macro-Model (for educational/regression benchmarks)
+* Specifications: A0 = 1e6 (120 dB), fp1 = 10 Hz (GBW = 10 MHz), fp2 = 40 MHz,
+*                 en ~ 5.0 nV/rtHz, in ~ 1.0 fA/rtHz, Ro = 25 Ohm, Cin = 10 pF,
+*                 Output swing clipped to [VEE + 1.5 V, VCC - 1.5 V].
+.subckt GENERIC_JFET_OPA INP INM VCC VEE OUT
+* Input capacitance and current noise floor (~1.0 fA/rtHz at 27 C)
+Cin_diff INP INM 5p
+Cin_cmp INP 0 5p
+Cin_cmm INM 0 5p
+Rin_noise INM 0 16.58Gig
+
+* Input-referred voltage noise generator (~5.0 nV/rtHz at 27 C)
+Rvn_src n_vn 0 1508
+E_vn INP_INT INP n_vn 0 1
+
+* Two-pole open-loop gain stage (A0 = 1e6, fp1 = 10 Hz, fp2 = 40 MHz)
+G_stg1 0 n_p1 INP_INT INM 1
+R_p1 n_p1 0 1Meg
+C_p1 n_p1 0 15.915n
+
+G_stg2 0 n_p2 n_p1 0 1
+R_p2 n_p2 0 1
+C_p2 n_p2 0 3.979n
+
+* Output buffer with supply rail clamp (1.5 V headroom from VCC/VEE)
+B_buf n_drv 0 V=limit(V(n_p2), V(VEE)+1.5, V(VCC)-1.5)
+R_out n_drv OUT 25
+
+.ends GENERIC_JFET_OPA

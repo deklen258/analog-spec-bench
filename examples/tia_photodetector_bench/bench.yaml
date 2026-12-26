@@ -1,0 +1,140 @@
+name: "Low-Noise Photodetector TIA Regression Bench"
+version: "1.0"
+backend: "ltspice"
+settings:
+  timeout: 120
+  responsivity_a_per_w: 0.72
+
+cases:
+  - id: "tia_noise_ac"
+    description: "High-sensitivity TIA (10 MOhm || 0.47 pF) AC gain, flatness, and bandwidth"
+    analysis: "ac"
+    netlist: "tia_noise_ac.cir"
+    signal: "V(n_out)"
+    params:
+      ref_freq_hz: 1000.0
+      band_min_hz: 10.0
+      band_max_hz: 10000.0
+    specs:
+      - metric: "gain_ref"
+        label: "Transimpedance Gain @ 1 kHz"
+        target: 1.0e7
+        rel_tol_pct: 2.0
+        unit: "Ohm"
+      - metric: "flatness_pp_db"
+        label: "Passband Flatness (10 Hz - 10 kHz)"
+        max: 0.5
+        unit: "dB"
+      - metric: "bw_3db_hz"
+        label: "-3 dB Bandwidth"
+        min: 30000.0
+        max: 40000.0
+        unit: "Hz"
+
+  - id: "tia_noise_psd"
+    description: "Input-referred current noise, 1064 nm NEP, and shot-noise RIN margin"
+    analysis: "noise"
+    netlist: "tia_noise_psd.cir"
+    params:
+      band_min_hz: 10.0
+      band_max_hz: 10000.0
+      spot_freqs_hz: [10.0, 100.0, 1000.0, 10000.0]
+      photocurrent_a: 1.0e-6
+      ref_freq_hz: 1000.0
+    specs:
+      - metric: "inoise_at_1kHz"
+        label: "Input Current Noise @ 1 kHz"
+        max: 5.0e-14
+        unit: "A/rtHz"
+      - metric: "nep_at_1kHz"
+        label: "Optical NEP @ 1 kHz (1064 nm)"
+        max: 7.5e-14
+        unit: "W/rtHz"
+      - metric: "shot_to_dark_margin_db"
+        label: "Shot-to-Dark Noise Margin (@ 1 uA)"
+        min: 20.0
+        unit: "dB"
+
+  - id: "tia_loopgain"
+    description: "Monitor-mode TIA (10 kOhm || 22 pF) Tian loop gain and phase margin"
+    analysis: "tian_loop_gain"
+    netlist: "tia_loopgain.cir"
+    params:
+      voltage_signal: "V(n_s1)"
+      current_signal: "I(V_inj)"
+    specs:
+      - metric: "phase_margin_deg"
+        label: "Stage-1 Phase Margin"
+        min: 60.0
+        unit: "deg"
+      - metric: "crossover_hz"
+        label: "Unity-Gain Crossover Frequency"
+        min: 1.0e6
+        unit: "Hz"
+
+  - id: "tia_step"
+    description: "0.5 mA photocurrent step across 10 pF / 300 pF / 1000 pF coax cable"
+    analysis: "transient_step"
+    netlist: "tia_step.cir"
+    signal: "V(n_out)"
+    step_labels: ["0m_10pF", "3m_300pF", "10m_1000pF"]
+    params:
+      step_start_s: 2.0e-6
+      settle_eval_s: 15.0e-6
+      settling_band_pct: 1.0
+    specs:
+      - metric: "overshoot_pct"
+        step: "*"
+        label: "Cable-Loaded Step Overshoot"
+        max: 1.0
+        unit: "%"
+      - metric: "v_final"
+        step: "3m_300pF"
+        label: "Settled Output Voltage (3m cable)"
+        target: -5.0
+        abs_tol: 0.1
+        unit: "V"
+
+  - id: "tia_dc"
+    description: "DC photocurrent linearity ceiling on +/-12 V rails"
+    analysis: "dc_linearity"
+    netlist: "tia_dc.cir"
+    signal: "V(n_out)"
+    params:
+      max_rel_error_pct: 0.5
+      linear_fit_frac: 0.15
+    specs:
+      - metric: "abs_slope"
+        label: "DC Transimpedance Slope"
+        target: 1.0e4
+        rel_tol_pct: 1.0
+        unit: "V/A"
+      - metric: "linear_ceiling_x"
+        label: "Linear Photocurrent Ceiling (0.5% dev)"
+        min: 9.5e-4
+        max: 1.15e-3
+        unit: "A"
+
+  - id: "tia_mc_yield"
+    description: "Analytical Monte Carlo yield across Rf/Cf/Cd/Rsh tolerances (N=2000)"
+    analysis: "monte_carlo"
+    params:
+      model: "tia_single_stage"
+      trials: 2000
+      seed: 202612
+      distributions:
+        Rf: { dist: "uniform", nominal: 10.0e6, tol_pct: 5.0 }
+        Cf: { dist: "uniform", low: 0.35e-12, high: 0.60e-12 }
+        Cd: { dist: "uniform", low: 2.0e-12, high: 4.0e-12 }
+        Rsh: { dist: "uniform", low: 0.8e9, high: 2.0e9 }
+        responsivity: { dist: "const", value: 0.72 }
+      trial_specs:
+        - metric: "bw_3db_hz"
+          min: 24000.0
+        - metric: "nep_ref_w_per_rthz"
+          max: 8.0e-14
+    specs:
+      - metric: "yield_combined_pct"
+        label: "Combined BW + NEP Yield"
+        min: 99.0
+        unit: "%"

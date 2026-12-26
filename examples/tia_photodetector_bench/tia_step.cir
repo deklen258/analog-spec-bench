@@ -1,0 +1,16 @@
+* Monitor-Mode TIA (Rf = 10 kOhm || 22 pF) — 0.5 mA Step across Coax Cable Loads
+.include generic_jfet_opamp.lib
+Iph 0 n_pd PULSE(0 0.5m 2u 10n 10n 15u 30u)
+Cd n_pd 0 3p
+Rsh n_pd 0 1Gig
+XU1 0 n_pd VCC VEE n_s1 GENERIC_JFET_OPA
+Rf n_pd n_s1 10k
+Cf n_pd n_s1 22p
+Riso n_s1 n_out 49.9
+Ccab n_out 0 {Ccab_val}
+Rload n_out 0 1Meg
+VCC VCC 0 12
+VEE VEE 0 -12
+.step param Ccab_val list 10p 300p 1000p
+.tran 0 16u 0 5n
+.end

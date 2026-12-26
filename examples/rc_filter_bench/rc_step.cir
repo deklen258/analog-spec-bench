@@ -1,0 +1,7 @@
+* First-Order RC Low-Pass Filter — 0 V to 5 V Step Response
+* Analytical 10-90% rise time = ln(9)*R*C = 219.72 us, 0% overshoot
+Vin in 0 PULSE(0 5 100u 10n 10n 1.5m 3m)
+R1 in out 1k
+C1 out 0 100n
+.tran 0 1.2m 0 1u
+.end

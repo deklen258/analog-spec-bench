@@ -1,0 +1,113 @@
+name: "RC Low-Pass Filter Reference Bench"
+version: "1.0"
+backend: "ltspice"
+settings:
+  timeout: 60
+
+cases:
+  - id: "rc_ac"
+    description: "First-order RC AC passband gain, flatness, and -3 dB cutoff"
+    analysis: "ac"
+    netlist: "rc_ac.cir"
+    signal: "V(out)"
+    params:
+      ref_freq_hz: 10.0
+      band_min_hz: 1.0
+      band_max_hz: 100.0
+    specs:
+      - metric: "gain_ref"
+        label: "Passband Gain @ 10 Hz"
+        target: 1.0
+        rel_tol_pct: 1.0
+        unit: "V/V"
+      - metric: "bw_3db_hz"
+        label: "-3 dB Cutoff Frequency"
+        target: 1591.55
+        rel_tol_pct: 1.0
+        unit: "Hz"
+      - metric: "flatness_pp_db"
+        label: "Passband Flatness (1 - 100 Hz)"
+        max: 0.05
+        unit: "dB"
+
+  - id: "rc_step"
+    description: "0 to 5 V transient step response (0% overshoot, tau = 100 us)"
+    analysis: "transient_step"
+    netlist: "rc_step.cir"
+    signal: "V(out)"
+    params:
+      step_start_s: 100.0e-6
+      settle_eval_s: 1.1e-3
+      settling_band_pct: 1.0
+    specs:
+      - metric: "v_final"
+        label: "Settled Output Voltage"
+        target: 5.0
+        abs_tol: 0.05
+        unit: "V"
+      - metric: "overshoot_pct"
+        label: "Step Overshoot"
+        max: 0.5
+        unit: "%"
+      - metric: "rise_time_10_90_s"
+        label: "10-90% Rise Time"
+        target: 219.72e-6
+        rel_tol_pct: 3.0
+        unit: "s"
+
+  - id: "rc_noise"
+    description: "Integrated kT/C output thermal noise check"
+    analysis: "noise"
+    netlist: "rc_noise.cir"
+    params:
+      inoise_signal: "V(inoise)"
+      onoise_signal: "V(onoise)"
+      band_min_hz: 1.0
+      band_max_hz: 1.0e6
+      spot_freqs_hz: [100.0, 1000.0]
+    specs:
+      - metric: "onoise_rms_band"
+        label: "Integrated Output Noise (kT/C)"
+        target: 2.036e-7
+        rel_tol_pct: 3.0
+        unit: "Vrms"
+
+  - id: "rc_dc"
+    description: "Divider linear slope and clamp onset ceiling"
+    analysis: "dc_linearity"
+    netlist: "rc_dc.cir"
+    signal: "V(out)"
+    params:
+      max_rel_error_pct: 0.5
+      linear_fit_frac: 0.20
+    specs:
+      - metric: "slope"
+        label: "Small-Signal DC Divider Ratio"
+        target: 0.5
+        rel_tol_pct: 1.0
+        unit: "V/V"
+      - metric: "linear_ceiling_x"
+        label: "Linear Input Ceiling (0.5% dev)"
+        min: 5.0
+        max: 6.5
+        unit: "V"
+
+  - id: "rc_monte_carlo"
+    description: "Analytical 1% R and 5% C Monte Carlo cutoff tolerance yield"
+    analysis: "monte_carlo"
+    params:
+      model: "rc_lowpass"
+      trials: 2000
+      seed: 2026
+      distributions:
+        R: { dist: "uniform", nominal: 1000.0, tol_pct: 1.0 }
+        C: { dist: "uniform", nominal: 100.0e-9, tol_pct: 5.0 }
+      trial_specs:
+        - metric: "bw_3db_hz"
+          min: 1450.0
+          max: 1750.0
+    specs:
+      - metric: "yield_combined_pct"
+        label: "Cutoff Spec Yield (1450 - 1750 Hz)"
+        min: 99.0
+        unit: "%"

@@ -1,0 +1,9 @@
+* Resistive Voltage Divider with Soft Diode Clamp — DC Linearity Sweep
+Vin in 0 DC 0
+R1 in out 1k
+R2 out 0 1k
+Dclamp out vref DMOD
+Vref vref 0 DC 2.5
+.model DMOD D(Is=1e-14 N=1)
+.dc Vin 0 8 0.05
+.end

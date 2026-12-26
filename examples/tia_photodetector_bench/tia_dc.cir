@@ -1,0 +1,14 @@
+* Monitor-Mode TIA (Rf = 10 kOhm, +/-12 V rails) — DC Photocurrent Linearity Ceiling
+.include generic_jfet_opamp.lib
+Iph 0 n_pd DC 0
+Cd n_pd 0 3p
+Rsh n_pd 0 1Gig
+XU1 0 n_pd VCC VEE n_s1 GENERIC_JFET_OPA
+Rf n_pd n_s1 10k
+Cf n_pd n_s1 22p
+Riso n_s1 n_out 49.9
+Rload n_out 0 1Meg
+VCC VCC 0 12
+VEE VEE 0 -12
+.dc Iph 0 1.4m 0.01m
+.end
