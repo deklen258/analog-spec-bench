@@ -159,7 +159,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
         case_filter = set(args.cases) if args.cases else None
-        result = run_bench(cfg, backend_override=args.backend, case_filter=case_filter)
+        try:
+            result = run_bench(cfg, backend_override=args.backend, case_filter=case_filter)
+        except ValueError as exc:
+            print(f"Run configuration error: {exc}", file=sys.stderr)
+            return 2
 
         out_dir = Path(args.out_dir).resolve() if args.out_dir else None
         json_path = Path(args.json_out) if args.json_out else (out_dir / "report.json" if out_dir else None)

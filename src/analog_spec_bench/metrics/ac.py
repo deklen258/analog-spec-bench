@@ -40,13 +40,17 @@ def extract_ac_metrics(
 
     mag = np.abs(resp).astype(np.float64)
     mag_safe = np.maximum(mag, 1e-300)
-    phase_deg = np.degrees(np.angle(resp))
+    phase_unwrapped_deg = np.degrees(np.unwrap(np.angle(resp)))
 
     ref_f = float(np.clip(ref_freq_hz, f[0], f[-1]))
     gain_ref = _logf_interp(f, mag_safe, ref_f)
     gain_ref_db = 20.0 * math.log10(max(gain_ref, 1e-300))
     rel_db = 20.0 * np.log10(mag_safe / max(gain_ref, 1e-300))
-    phase_at_ref_deg = _logf_interp(f, phase_deg, ref_f)
+    raw_phase_ref = _logf_interp(f, phase_unwrapped_deg, ref_f)
+    # Normalize interpolated phase cleanly into (-180, 180]
+    phase_at_ref_deg = ((raw_phase_ref + 180.0) % 360.0) - 180.0
+    if phase_at_ref_deg == -180.0:
+        phase_at_ref_deg = 180.0
 
     b_min = float(band_min_hz) if band_min_hz is not None else float(f[0])
     b_max = float(band_max_hz) if band_max_hz is not None else float(f[-1])
@@ -63,7 +67,7 @@ def extract_ac_metrics(
     for k in range(len(hi_idx) - 1):
         i0, i1 = int(hi_idx[k]), int(hi_idx[k + 1])
         y0, y1 = float(rel_db[i0]), float(rel_db[i1])
-        if y0 >= dropoff_db and y1 < dropoff_db:
+        if y0 >= dropoff_db and y1 <= dropoff_db and y1 < y0:
             frac = (dropoff_db - y0) / (y1 - y0)
             bw_high_hz = float(f[i0] * ((f[i1] / f[i0]) ** frac))
             break
@@ -74,7 +78,7 @@ def extract_ac_metrics(
     for k in range(len(lo_idx) - 1, 0, -1):
         i0, i1 = int(lo_idx[k - 1]), int(lo_idx[k])
         y0, y1 = float(rel_db[i0]), float(rel_db[i1])
-        if y0 < dropoff_db and y1 >= dropoff_db:
+        if y0 <= dropoff_db and y1 >= dropoff_db and y1 > y0:
             frac = (dropoff_db - y0) / (y1 - y0)
             bw_low_hz = float(f[i0] * ((f[i1] / f[i0]) ** frac))
             break

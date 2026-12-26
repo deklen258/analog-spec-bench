@@ -23,6 +23,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Install ngspice on Ubuntu for live SPICE integration tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ngspice
+
       - name: Install package with plotting extras
         run: python -m pip install --upgrade pip && python -m pip install -e ".[plot]"
 
@@ -33,3 +37,7 @@ jobs:
         run: |
           analog-spec-bench validate examples/rc_filter_bench/bench.yaml
           analog-spec-bench validate examples/tia_photodetector_bench/bench.yaml
+
+      - name: Run live ngspice CLI regression on Ubuntu
+        if: runner.os == 'Linux'
+        run: analog-spec-bench run examples/rc_filter_bench/bench.yaml --backend ngspice --out-dir reports/rc_ngspice --plot reports/rc_ngspice/plot.png

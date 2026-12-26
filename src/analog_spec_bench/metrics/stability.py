@@ -49,17 +49,22 @@ def extract_stability_metrics(freq: np.ndarray, loop_gain: np.ndarray) -> dict[s
     mag = np.maximum(np.abs(t_s), 1e-300)
     mag_db = 20.0 * np.log10(mag)
 
-    # Unwrap phase starting from low frequency so unstable loops yield negative PM cleanly
+    # Unwrap phase starting from low frequency so unstable loops yield negative PM cleanly.
+    # If the sweep starts already rolled off past -180 deg, np.angle() wraps the initial point
+    # into (+90, +180]; shift down by 360 deg when both phase and gain are decreasing at f[0].
     phase_rad = np.unwrap(np.angle(t_s))
     phase_deg = np.degrees(phase_rad)
+    probe_end = min(len(phase_deg) - 1, 5)
+    if phase_deg[0] > 90.0 and phase_deg[probe_end] < phase_deg[0] and mag_db[probe_end] <= mag_db[0]:
+        phase_deg = phase_deg - 360.0
 
     dc_gain_db = float(mag_db[0])
 
-    # Find first downward unity-gain crossover (mag_db crossing 0 dB from >=0 to <0)
+    # Find first downward unity-gain crossover (mag_db crossing 0 dB from >=0 to <=0)
     crossover_hz: float | None = None
     phase_margin_deg: float | None = None
     for i in range(len(f) - 1):
-        if mag_db[i] >= 0.0 and mag_db[i + 1] < 0.0:
+        if mag_db[i] >= 0.0 and mag_db[i + 1] <= 0.0 and mag_db[i + 1] < mag_db[i]:
             frac = (0.0 - mag_db[i]) / (mag_db[i + 1] - mag_db[i])
             crossover_hz = float(f[i] * ((f[i + 1] / f[i]) ** frac))
             ph_xo = float(phase_deg[i] * (1.0 - frac) + phase_deg[i + 1] * frac)
@@ -70,7 +75,7 @@ def extract_stability_metrics(freq: np.ndarray, loop_gain: np.ndarray) -> dict[s
     gain_margin_db: float | None = None
     phase_180_hz: float | None = None
     for i in range(len(f) - 1):
-        if phase_deg[i] >= -180.0 and phase_deg[i + 1] < -180.0:
+        if phase_deg[i] >= -180.0 and phase_deg[i + 1] <= -180.0 and phase_deg[i + 1] < phase_deg[i]:
             frac = (-180.0 - phase_deg[i]) / (phase_deg[i + 1] - phase_deg[i])
             phase_180_hz = float(f[i] * ((f[i + 1] / f[i]) ** frac))
             mag_at_180_db = float(mag_db[i] * (1.0 - frac) + mag_db[i + 1] * frac)

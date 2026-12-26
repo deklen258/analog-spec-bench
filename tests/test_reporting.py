@@ -125,6 +125,41 @@ cases:
                 self.assertTrue(p_path.is_file())
                 self.assertEqual(p_path.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
+    def test_json_report_sanitizes_inf_and_markdown_escapes_pipes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            # Zero noise density -> shot_to_dark_margin_db = +inf -> JSON export must still be strict RFC 8259
+            noise_raw = td_path / "zero_noise.raw"
+            noise_raw.write_text(
+                "Title: Zero Noise\nFlags: real\nNo. Variables: 2\nNo. Points: 2\n"
+                "Variables:\n\t0\tfrequency\tfrequency\n\t1\ti(inoise)\tcurrent\n"
+                "Values:\n 0\t10.0\n\t0.0\n 1\t1000.0\n\t0.0\n",
+                encoding="utf-8",
+            )
+            bench_yaml = td_path / "bench.yaml"
+            bench_yaml.write_text(
+                """
+name: "Sanitize | Pipe Bench"
+backend: "prerecorded"
+cases:
+  - id: "n0"
+    analysis: "noise"
+    raw_file: "zero_noise.raw"
+    params:
+      photocurrent_a: 1.0e-3
+    specs:
+      - { metric: "inoise_ref", label: "Rf || Cf Noise", max: 1.0e-12, unit: "A/rtHz" }
+""",
+                encoding="utf-8",
+            )
+            res = run_bench(load_bench_config(bench_yaml))
+            j_path = export_json_report(res, td_path / "r.json")
+            m_path = export_markdown_report(res, td_path / "r.md")
+            j_text = j_path.read_text(encoding="utf-8")
+            self.assertNotIn("Infinity", j_text)
+            self.assertIsNone(json.loads(j_text)["cases"][0]["metrics"]["shot_to_dark_margin_db"])
+            self.assertIn(r"Rf \|\| Cf Noise", m_path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

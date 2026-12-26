@@ -94,6 +94,13 @@ cases:
                 rc_fail = main(["run", str(fail_yaml)])
             self.assertEqual(rc_fail, 1)
 
+            # Unknown --case ID must fail cleanly with config error exit code 2 (never PASS 0!)
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc_unknown_case = main(["run", str(pass_yaml), "--case", "does_not_exist"])
+            self.assertEqual(rc_unknown_case, 2)
+            self.assertIn("does_not_exist", err_buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

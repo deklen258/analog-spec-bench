@@ -60,8 +60,6 @@ cases:
     analysis: "noise"
     netlist: "rc_noise.cir"
     params:
-      inoise_signal: "V(inoise)"
-      onoise_signal: "V(onoise)"
       band_min_hz: 1.0
       band_max_hz: 1.0e6
       spot_freqs_hz: [100.0, 1000.0]

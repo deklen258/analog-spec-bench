@@ -37,6 +37,13 @@ class TestLiveLTspiceIntegration(unittest.TestCase):
                 res.passed,
                 f"Live LTspice bench {example_name!r} failed. errors={errors}, failures={failures}",
             )
+            for c in res.cases:
+                if c.analysis == "dc_linearity" and c.metrics:
+                    self.assertLessEqual(
+                        c.metrics["max_rel_error_pct_in_linear_region"],
+                        0.5,
+                        f"DC linear-region error blown up in {c.case_id}: {c.metrics}",
+                    )
 
     def test_rc_filter_bench_live_ltspice(self) -> None:
         self._run_example_in_tempdir("rc_filter_bench")

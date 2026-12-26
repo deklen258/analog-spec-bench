@@ -457,6 +457,15 @@ def run_bench(
     backend_name = (backend_override or config.backend).strip().lower()
     active_backend = backend if backend is not None else create_backend(backend_name, config.settings)
 
+    if case_filter is not None:
+        known_ids = {c.id for c in config.cases}
+        unknown_ids = sorted(case_filter - known_ids)
+        if unknown_ids:
+            raise ValueError(
+                f"Unknown case ID(s) in filter: {', '.join(unknown_ids)}. "
+                f"Available cases: {', '.join(c.id for c in config.cases)}"
+            )
+
     selected_cases = [
         c for c in config.cases if (case_filter is None or c.id in case_filter)
     ]

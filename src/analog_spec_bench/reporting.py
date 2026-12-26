@@ -21,10 +21,28 @@ def _fmt_num(val: float | None, unit: str = "") -> str:
     return f"{s} {unit}".strip()
 
 
+def _sanitize_json(obj: Any) -> Any:
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
+def _md_escape(text: str) -> str:
+    return text.replace("|", r"\|").replace("\n", " ")
+
+
 def export_json_report(result: BenchResult, path: str | Path) -> Path:
     out = Path(path).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    sanitized = _sanitize_json(result.to_dict())
+    out.write_text(
+        json.dumps(sanitized, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
     return out
 
 
@@ -57,12 +75,12 @@ def export_markdown_report(result: BenchResult, path: str | Path) -> Path:
             lines.append(f"| `{case.case_id}` | - | *(info only)* | - | - | - | `PASS` |")
             continue
         for chk in case.checks:
-            step_col = f"`{chk.step_label}`" if chk.step_label else "-"
-            measured = _fmt_num(chk.value, chk.unit)
-            limit = f"{chk.format_limit()} {chk.unit}".strip()
-            margin = _fmt_num(chk.margin, chk.unit)
+            step_col = f"`{_md_escape(chk.step_label)}`" if chk.step_label else "-"
+            measured = _md_escape(_fmt_num(chk.value, chk.unit))
+            limit = _md_escape(f"{chk.format_limit()} {chk.unit}".strip())
+            margin = _md_escape(_fmt_num(chk.margin, chk.unit))
             lines.append(
-                f"| `{chk.case_id}` | {step_col} | {chk.label} (`{chk.metric}`) | "
+                f"| `{_md_escape(chk.case_id)}` | {step_col} | {_md_escape(chk.label)} (`{_md_escape(chk.metric)}`) | "
                 f"{measured} | {limit} | {margin} | `{chk.status}` |"
             )
 
@@ -173,6 +191,9 @@ def export_junit_xml(result: BenchResult, path: str | Path) -> Path:
             elif chk.status == "ERROR":
                 err = ET.SubElement(tc, "error", message=chk.message or "Metric evaluation error")
                 err.text = chk.message
+            elif chk.status == "WARN":
+                out_el = ET.SubElement(tc, "system-out")
+                out_el.text = f"WARNING: {chk.message}"
 
     tree = ET.ElementTree(suites)
     try:
@@ -204,10 +225,11 @@ def _plot_case_panel(ax: Any, case: CaseResult) -> None:
     elif kind == "noise":
         resp = tr.get("responsivity")
         for lbl, (freq, iin) in curves.items():
+            iin_pos = np.maximum(np.asarray(iin, dtype=np.float64), 1e-300)
             if resp and float(resp) > 0:
-                ax.loglog(freq, iin / float(resp), lw=1.8, label=f"{lbl} NEP")
+                ax.loglog(freq, iin_pos / float(resp), lw=1.8, label=f"{lbl} NEP")
             else:
-                ax.loglog(freq, iin, lw=1.8, label=lbl)
+                ax.loglog(freq, iin_pos, lw=1.8, label=lbl)
         ax.set_xlabel("Frequency (Hz)")
         ax.set_ylabel("NEP (W/rtHz)" if resp else "Input Noise Density")
         ax.legend(fontsize=8, loc="best")
@@ -228,11 +250,12 @@ def _plot_case_panel(ax: Any, case: CaseResult) -> None:
         ax.legend(h1 + h2, l1 + l2, fontsize=8, loc="upper right")
 
     elif kind == "transient_step":
+        max_t = max(float(np.max(t_arr)) for t_arr, _ in curves.values())
+        scale = 1e6 if max_t < 1e-3 else (1e3 if max_t < 1.0 else 1.0)
+        unit = "us" if scale == 1e6 else ("ms" if scale == 1e3 else "s")
         for lbl, (t_arr, y_arr) in curves.items():
-            scale = 1e6 if float(np.max(t_arr)) < 1e-3 else (1e3 if float(np.max(t_arr)) < 1.0 else 1.0)
-            unit = "us" if scale == 1e6 else ("ms" if scale == 1e3 else "s")
             ax.plot(t_arr * scale, y_arr, lw=1.8, label=lbl)
-            ax.set_xlabel(f"Time ({unit})")
+        ax.set_xlabel(f"Time ({unit})")
         ax.set_ylabel("Amplitude")
         ax.legend(fontsize=8, loc="best")
 

@@ -54,6 +54,14 @@ class NgspiceBackend(SpiceBackend):
         raw_path = case.netlist.with_suffix(".raw")
         log_path = case.netlist.with_suffix(".log")
 
+        # Remove stale artifacts from previous runs so a silent simulator failure cannot false-pass
+        for stale in (raw_path, log_path):
+            try:
+                if stale.is_file():
+                    stale.unlink()
+            except OSError:
+                pass
+
         t0 = time.perf_counter()
         try:
             proc = subprocess.run(

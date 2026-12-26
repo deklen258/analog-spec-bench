@@ -39,6 +39,12 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(m_bp["low_cutoff_hz"], 98.058, delta=0.5)
         self.assertAlmostEqual(m_bp["bw_3db_hz"], 10198.039, delta=5.0)
 
+        # Phase wrap-around across +/-180 deg must interpolate near +/-180, NOT near 0 deg
+        f_wrap = np.array([10.0, 900.0, 1100.0, 10000.0])
+        h_wrap = np.exp(1j * np.radians([178.0, 179.0, -179.0, -178.0]))
+        m_wrap = extract_ac_metrics(f_wrap, h_wrap, ref_freq_hz=1000.0)
+        self.assertGreater(abs(m_wrap["phase_at_ref_deg"]), 179.0)
+
     def test_noise_rms_nep_and_rin(self) -> None:
         self.assertEqual(format_freq_token(10.0), "10Hz")
         self.assertEqual(format_freq_token(1000.0), "1kHz")
@@ -97,6 +103,13 @@ class TestMetrics(unittest.TestCase):
         self.assertLess(st_bad["phase_margin_deg"], 0.0)
         self.assertLess(st_bad["gain_margin_db"], 0.0)
 
+        # Unstable 3-pole loop whose sweep starts already past -180 deg must STILL report negative PM!
+        f_hi = np.logspace(5, 8, 1000)
+        s_hi = 2j * np.pi * f_hi
+        t_hi = 1e4 / ((1.0 + s_hi / (2 * np.pi * 10e3)) * (1.0 + s_hi / (2 * np.pi * 20e3)) * (1.0 + s_hi / (2 * np.pi * 50e3)))
+        st_hi = extract_stability_metrics(f_hi, t_hi)
+        self.assertLess(st_hi["phase_margin_deg"], -50.0)
+
     def test_transient_step_rising_falling_and_zero(self) -> None:
         # Underdamped 2nd-order step: zeta = 0.5, wn = 2*pi*100kHz -> OS = exp(-pi*0.5/sqrt(0.75)) = 16.303%
         t = np.linspace(0.0, 40e-6, 4001)
@@ -129,8 +142,9 @@ class TestMetrics(unittest.TestCase):
 
     def test_dc_linearity_ceiling_and_current_limit(self) -> None:
         x = np.linspace(0.0, 2.0e-3, 201)
-        # Slope = 5000 V/A, hard clamp at 7.5 V (occurs at x = 1.5 mA)
-        y = np.minimum(5000.0 * x, 7.5)
+        # Slope = 5000 V/A + tiny realistic 5 nV offset residual, hard clamp at 7.5 V (at x = 1.5 mA)
+        y = np.minimum(5000.0 * x + 5e-9, 7.5)
+        y[0] = 0.0
         i_out = y / 100.0  # reaches 36 mA at y = 3.6 V (x = 0.72 mA)
         m = extract_dc_linearity_metrics(
             x,
@@ -143,6 +157,8 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(m["slope"], 5000.0, places=3)
         self.assertAlmostEqual(m["linear_ceiling_x"], 1.5e-3, delta=2e-5)
         self.assertAlmostEqual(m["x_at_current_limit"], 0.72e-3, delta=1.5e-5)
+        # Must reflect true linear region error (<= 0.5%), NOT blown up by x=0 residual!
+        self.assertLessEqual(m["max_rel_error_pct_in_linear_region"], 0.5)
 
     def test_monte_carlo_reproducibility_and_yield(self) -> None:
         dists = {

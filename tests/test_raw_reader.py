@@ -157,25 +157,90 @@ Values:
         log_txt = """
 .step ccab=1e-12 vrail=8.5
 .step ccab=3e-10 vrail=14.5
+.step ccab=1e-9 vrail=14.5
 
 zt_1k: mag(v(n_out))=1.002e+09 at 1000
 bw_3db: mag(v(n_out))=zt_1k*0.7071 AT 47320
+bw_const: mag(v(out))=0.7071068 AT 1591.55026852
 gain_db: v(out)=(12.34dB,-45.0deg) at 1000
+ng_bw               =  1.591549e+03
+temp = 27
+tnom = 27
 
 Measurement: in_1k
   step\ti(inoise)
      1\t5.12e-15\t1000
-     2\t6.34e-15\t1000
+     2\tFAIL'ed
+     3\t6.34e-15\t1000
 
 Total elapsed time: 0.25 seconds.
 """
         parsed = parse_ltspice_log(log_txt)
-        self.assertEqual(len(parsed.steps), 2)
+        self.assertEqual(len(parsed.steps), 3)
         self.assertAlmostEqual(parsed.steps[0]["vrail"], 8.5)
         self.assertAlmostEqual(parsed.scalar_meas["zt_1k"], 1.002e9)
         self.assertAlmostEqual(parsed.scalar_meas["bw_3db"], 47320.0)
+        self.assertAlmostEqual(parsed.scalar_meas["bw_const"], 1591.55026852)
         self.assertAlmostEqual(parsed.scalar_meas["gain_db_dB"], 12.34)
-        self.assertEqual(parsed.stepped_meas["in_1k"], [5.12e-15, 6.34e-15])
+        self.assertAlmostEqual(parsed.scalar_meas["ng_bw"], 1591.549)
+        self.assertNotIn("temp", parsed.scalar_meas)
+        self.assertNotIn("tnom", parsed.scalar_meas)
+        # Step 2 failed -> preserved as None without shifting step 3 into step 2!
+        self.assertEqual(parsed.stepped_meas["in_1k"], [5.12e-15, None, 6.34e-15])
+
+    def test_ngspice_binary_real_all_float64_and_portable_var_lookup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "ngspice_tran.raw"
+            arr = np.array([[0.0, 0.0, -1e-3], [1e-6, 2.5, -2.5e-3], [2e-6, 5.0, -5e-3]], dtype=np.float64)
+            hdr = (
+                "Title: * ngspice tran\n"
+                "Date: Thu Dec 25 2026\n"
+                "Plotname: Transient Analysis\n"
+                "Flags: real\n"
+                "No. Variables: 3\n"
+                "No. Points: 3\n"
+                "Variables:\n"
+                "\t0\ttime\ttime\n"
+                "\t1\tout\tvoltage\tgrid=3\n"
+                "\t2\tvin#branch\tcurrent\n"
+                "Binary:\n"
+            ).encode("latin1")
+            p.write_bytes(hdr + arr.tobytes())
+            raw = read_raw_file(p)
+            self.assertEqual(raw.variables, ["time", "out", "vin#branch"])
+            self.assertTrue(np.allclose(raw.data, arr, rtol=1e-12, atol=1e-15))
+            # Portable V(out) -> out and I(Vin) -> vin#branch lookup
+            self.assertTrue(np.allclose(raw.column("V(out)"), arr[:, 1]))
+            self.assertTrue(np.allclose(raw.column("I(Vin)"), arr[:, 2]))
+
+    def test_ltspice_compressed_negative_signbit_timestamps_sanitized(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "compressed_tran.raw"
+            # Simulate LTspice 2nd-order compression flipping sign bit on point 1
+            arr = np.array([[0.0, 0.0], [-1e-6, 2.5], [2e-6, 5.0]], dtype=np.float64)
+            _write_ltspice_binary_raw(
+                p,
+                flags="real forward",
+                variables=[("time", "time"), ("V(out)", "voltage")],
+                data=arr,
+                encoding="utf-16-le",
+            )
+            raw = read_raw_file(p)
+            self.assertTrue(np.all(raw.data[:, 0] >= 0.0))
+            self.assertAlmostEqual(raw.data[1, 0], 1e-6)
+            self.assertEqual(len(split_stepped_blocks(raw)), 1)
+
+    def test_multisim_ac_grid_attr_stripped_in_ascii_raw(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "ms_ac.raw"
+            p.write_text(
+                "Title: * Multisim AC\nFlags: complex\nNo. Variables: 2\nNo. Points: 1\n"
+                "Variables:\n\t0\tn1\tfrequency\tfrequency grid=3\n\t1\tn2\tvoltage\tV(out)\n"
+                "Values:\n 0\t100.0,0.0\n\t0.5,-0.5\n",
+                encoding="utf-8",
+            )
+            raw = read_raw_file(p)
+            self.assertEqual(raw.variables, ["frequency", "V(out)"])
 
 
 if __name__ == "__main__":

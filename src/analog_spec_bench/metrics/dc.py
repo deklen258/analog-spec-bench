@@ -47,6 +47,9 @@ def extract_dc_linearity_metrics(
     sat_idx = int(bad[0] - 1) if len(bad) > 0 else (len(xv) - 1)
     sat_idx = max(0, sat_idx)
 
+    linear_checked_mask = (xv >= check_min) & (np.arange(len(xv)) <= sat_idx)
+    max_lin_err_pct = float(np.max(rel_err_pct[linear_checked_mask])) if np.any(linear_checked_mask) else 0.0
+
     metrics: dict[str, Any] = {
         "slope": slope,
         "abs_slope": abs(slope),
@@ -54,9 +57,7 @@ def extract_dc_linearity_metrics(
         "linear_ceiling_x": float(xv[sat_idx]),
         "linear_ceiling_y": float(yv[sat_idx]),
         "max_abs_y": float(np.max(np.abs(yv))),
-        "max_rel_error_pct_in_linear_region": float(np.max(rel_err_pct[: sat_idx + 1]))
-        if sat_idx >= 1
-        else 0.0,
+        "max_rel_error_pct_in_linear_region": max_lin_err_pct,
     }
 
     if iv is not None:
