@@ -445,9 +445,9 @@ def parse_ltspice_log(log_text: str) -> LogData:
             scalar_meas[m_at.group(1)] = float(m_at.group(2))
             continue
 
-        # ngspice .meas format: "bw_3db              =  1.591549e+03" (optionally "targ=... trig=...")
+        # ngspice .meas format: "bw_3db              =  1.591549e+03 [from=... to=... / targ=... / at=...]"
         m_ng = re.match(
-            r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?:\s+(?:targ|from|at)\b.*)?\s*$",
+            r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?:\s+(?:targ|trig|from|to|at|when)\b.*)?\s*$",
             line,
             flags=re.IGNORECASE,
         )

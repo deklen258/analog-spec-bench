@@ -48,7 +48,7 @@ class TestLiveNgspiceIntegration(unittest.TestCase):
                 "R1 in out 1k\n"
                 "C1 out 0 100n\n"
                 ".ac dec 100 1 1e6\n"
-                ".meas ac bw_3db WHEN vmag(out)=0.7071068\n"
+                ".meas ac bw_3db WHEN vm(out)=0.7071068\n"
                 ".end\n",
                 encoding="utf-8",
             )
@@ -67,10 +67,36 @@ cases:
                 encoding="utf-8",
             )
             res = run_bench(load_bench_config(bench_yaml), backend=NgspiceBackend())
+            log_file = cir.with_suffix(".log")
+            log_excerpt = log_file.read_text(encoding="utf-8", errors="replace") if log_file.is_file() else "<no log>"
             self.assertTrue(
                 res.passed,
-                f"ngspice meas_log failed: {[c.to_dict() for c in res.cases]}",
+                f"ngspice meas_log failed: {[c.to_dict() for c in res.cases]}\nLOG:\n{log_excerpt}",
             )
+
+            # Verify stale .raw is deleted before a failing run (cannot false-pass on old .raw)
+            bad_cir = td_path / "broken.cir"
+            bad_cir.write_text("* broken netlist\nR1 n1 0 INVALID_VALUE\n.ac dec 10 1 100\n.end\n", encoding="utf-8")
+            stale_raw = bad_cir.with_suffix(".raw")
+            stale_raw.write_bytes(cir.with_suffix(".raw").read_bytes())
+            bad_yaml = td_path / "bad.yaml"
+            bad_yaml.write_text(
+                """
+name: "Broken Netlist Stale Check"
+backend: "ngspice"
+cases:
+  - id: "bad_ac"
+    analysis: "ac"
+    netlist: "broken.cir"
+    signal: "V(out)"
+    specs:
+      - { metric: "gain_ref", min: 0.5 }
+""",
+                encoding="utf-8",
+            )
+            bad_res = run_bench(load_bench_config(bad_yaml), backend=NgspiceBackend())
+            self.assertFalse(bad_res.passed)
+            self.assertIsNotNone(bad_res.cases[0].error)
 
 
 if __name__ == "__main__":
