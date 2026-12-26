@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .backends import find_ltspice_executable, find_ngspice_executable
-from .raw_reader import read_raw_file, split_stepped_blocks
+from .raw_reader import RawFormatError, read_raw_file, split_stepped_blocks
 from .reporting import (
     export_csv_summary,
     export_json_report,
@@ -20,7 +20,7 @@ from .reporting import (
     export_verification_plot,
 )
 from .runner import run_bench
-from .schema import SchemaError, VALID_BACKENDS, load_bench_config
+from .schema import VALID_BACKENDS, SchemaError, load_bench_config
 
 CLI_VERSION = "0.1.0"
 
@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             raw = read_raw_file(args.raw_file)
             blocks = split_stepped_blocks(raw)
-        except Exception as exc:
+        except (FileNotFoundError, RawFormatError, ValueError, OSError) as exc:
             print(f"Failed to inspect raw file: {exc}", file=sys.stderr)
             return 2
         info = {

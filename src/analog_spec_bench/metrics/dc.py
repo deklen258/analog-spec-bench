@@ -35,7 +35,7 @@ def extract_dc_linearity_metrics(
         iv = None
 
     # Fit linear slope across the initial low-level segment (at least 3 points)
-    n_fit = max(3, min(len(xv), int(round(len(xv) * float(linear_fit_frac)))))
+    n_fit = max(3, min(len(xv), round(len(xv) * float(linear_fit_frac))))
     coeffs = np.polyfit(xv[:n_fit], yv[:n_fit], 1)
     slope = float(coeffs[0])
     offset = float(coeffs[1])

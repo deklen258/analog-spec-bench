@@ -390,7 +390,7 @@ def _run_single_case(
             checks=checks,
             traces=traces,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         return CaseResult(
             case_id=case.id,
             analysis=case.analysis,

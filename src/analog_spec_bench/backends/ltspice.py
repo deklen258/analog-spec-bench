@@ -72,6 +72,7 @@ class LTspiceBackend(SpiceBackend):
         try:
             proc = subprocess.run(
                 [exe, "-b", str(case.netlist)],
+                check=False,
                 cwd=str(case.netlist.parent),
                 capture_output=True,
                 text=True,

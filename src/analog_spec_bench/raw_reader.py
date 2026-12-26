@@ -442,7 +442,7 @@ def parse_ltspice_log(log_text: str) -> LogData:
 
     # Parse stepped measurement tables while preserving 1-based step index alignment
     # even when individual steps fail (e.g. "2\tFAIL'ed").
-    table_pat = re.compile(r"Measurement:\s+([a-zA-Z0-9_]+)\s*\r?\n(.*?)(?:\r?\n\s*\r?\n|\Z)", re.S)
+    table_pat = re.compile(r"Measurement:\s+([a-zA-Z0-9_]+)\s*\r?\n(.*?)(?:\r?\n\s*\r?\n|\Z)", re.DOTALL)
     for m in table_pat.finditer(log_text):
         mname = m.group(1)
         step_map: dict[int, float | None] = {}

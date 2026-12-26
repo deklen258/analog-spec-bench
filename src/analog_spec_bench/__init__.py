@@ -15,7 +15,6 @@ from .schema import BenchConfig, CaseConfig, SpecRule, load_bench_config
 __version__ = "0.1.0"
 
 __all__ = [
-    "__version__",
     "BenchConfig",
     "BenchResult",
     "CaseConfig",
@@ -23,6 +22,7 @@ __all__ = [
     "RawData",
     "SpecCheckResult",
     "SpecRule",
+    "__version__",
     "evaluate_spec",
     "export_csv_summary",
     "export_json_report",

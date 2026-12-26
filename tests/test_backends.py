@@ -85,9 +85,11 @@ class TestNgspiceBackendUnit(unittest.TestCase):
             def fake_run_timeout(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
                 raise subprocess.TimeoutExpired(cmd, timeout=10.0)
 
-            with patch("analog_spec_bench.backends.ngspice.subprocess.run", side_effect=fake_run_timeout):
-                with self.assertRaises(BackendError):
-                    backend.run_case(case)
+            with (
+                patch("analog_spec_bench.backends.ngspice.subprocess.run", side_effect=fake_run_timeout),
+                self.assertRaises(BackendError),
+            ):
+                backend.run_case(case)
             self.assertEqual(list(td_path.glob(".*_asb_*.cir")), [])
 
 

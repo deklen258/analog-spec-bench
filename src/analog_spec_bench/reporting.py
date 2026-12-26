@@ -60,9 +60,11 @@ def export_markdown_report(result: BenchResult, path: str | Path) -> Path:
         f"- **Overall Status**: `{overall}`",
         f"- **Version**: `{result.bench_version}` | **Backend**: `{result.backend}`",
         f"- **Timestamp (UTC)**: `{result.timestamp_utc}` | **Duration**: `{result.elapsed_seconds:.2f} s`",
-        f"- **Summary**: {len(result.cases)} cases ({result.errored_cases} errors) | "
-        f"{result.passed_checks}/{len(result.all_checks)} checks passed "
-        f"({result.failed_checks} failed, {result.warned_checks} warnings)",
+        (
+            f"- **Summary**: {len(result.cases)} cases ({result.errored_cases} errors) | "
+            f"{result.passed_checks}/{len(result.all_checks)} checks passed "
+            f"({result.failed_checks} failed, {result.warned_checks} warnings)"
+        ),
         "",
         "## Specification Matrix",
         "",

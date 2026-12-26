@@ -122,6 +122,7 @@ class NgspiceBackend(SpiceBackend):
             try:
                 proc = subprocess.run(
                     cmd,
+                    check=False,
                     cwd=str(case.netlist.parent),
                     capture_output=True,
                     text=True,
